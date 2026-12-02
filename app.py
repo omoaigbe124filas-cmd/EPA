@@ -1,186 +1,238 @@
 import streamlit as st
 import pandas as pd
-from datetime import datetime
+from datetime import date
+import random
 
 st.set_page_config(page_title="Excellent SSMS", page_icon="🎓", layout="wide")
+NAVY="#0A1F3D"; GOLD="#D4AF37"
+st.markdown(f"""<style>
+.stApp{{background:#F5F7FA}} h1,h2,h3{{color:{NAVY}}}
+div[data-testid="stMetric"]{{background:white;border-left:5px solid {GOLD};border-radius:12px;padding:10px}}
+.stButton>button{{background:{NAVY};color:white;border-radius:10px;width:100%}}
+</style>""", unsafe_allow_html=True)
 
-# --- BRANDING ---
-st.markdown("""
-<style>
-.main { background-color: #F7F9FF; }
-.stButton>button { background-color: #7A4A91; color: white; border-radius: 12px; }
-h1,h2,h3 { color: #1A3A5A; font-family: Montserrat, sans-serif; }
-</style>
-""", unsafe_allow_html=True)
+# ---------- HEADER ----------
+c1,c2=st.columns([1,4])
+with c1:
+    try: st.image("badge.jpg", width=110)
+    except: st.markdown("🎓")
+with c2:
+    st.title("EXCELLENT POSTERITY ACADEMY")
+    st.markdown("**Excellent SSMS** | Excellent Education for tomorrow's leaders")
+    st.caption("Behind Jummat Mosque, Along Tarrasa Road, Birnin Kebbi | 08037980447, 08060900028 | Est. Sept 2024")
 
-# --- SESSION STATE ---
-if "users" not in st.session_state:
-    st.session_state.users = [
-        {"name":"Proprietor","email":"proprietor@test.com","password":"12345678","role":"Proprietor"},
-        {"name":"Principal","email":"principal@test.com","password":"12345678","role":"Principal"},
-        {"name":"Admin","email":"admin@test.com","password":"12345678","role":"Admin"},
-        {"name":"Accountant","email":"accountant@test.com","password":"12345678","role":"Accountant"},
-        {"name":"Teacher Musa","email":"teacher@test.com","password":"12345678","role":"Teacher"},
-        {"name":"Librarian","email":"librarian@test.com","password":"12345678","role":"Librarian"},
-        {"name":"Receptionist","email":"reception@test.com","password":"12345678","role":"Receptionist"},
-        {"name":"Parent Aisha","email":"parent@test.com","password":"12345678","role":"Parent"},
-    ]
-if "pupils" not in st.session_state:
-    st.session_state.pupils = [
-        {"Name":"Aisha Bello","Class":"Primary 3","Parent":"Parent Aisha","Fees Owed":15000,"Paid":35000,"Attendance":"92%"},
-        {"Name":"Musa Abdullahi","Class":"Nursery 2","Parent":"Parent Aisha","Fees Owed":0,"Paid":40000,"Attendance":"98%"},
-        {"Name":"Fatima Musa","Class":"Primary 1","Parent":"Parent Aisha","Fees Owed":5000,"Paid":25000,"Attendance":"88%"},
-    ]
-if "messages" not in st.session_state:
-    st.session_state.messages = [
-        {"From":"Accountant","To":"Proprietor","Msg":"Receipt #001 for Aisha - N35,000 - Please approve","Time":"10:02"},
-        {"From":"Teacher Musa","To":"Principal","Msg":"Primary 3 results ready for approval","Time":"09:30"},
-    ]
-if "logged" not in st.session_state:
-    st.session_state.logged = None
+# ---------- INIT DATA ----------
+if 'pupils' not in st.session_state: st.session_state.pupils=[]
+if 'payments' not in st.session_state: st.session_state.payments=[]
+if 'results' not in st.session_state: st.session_state.results=[]
+if 'messages' not in st.session_state: st.session_state.messages=[]
+if 'announcements' not in st.session_state: st.session_state.announcements=["Welcome to Excellent Posterity Academy - New Term Begins!"]
+if 'staff' not in st.session_state: st.session_state.staff=[{"Name":"Mr. Musa","Role":"Teacher","Phone":"08030000001","Salary":50000},{"Name":"Mrs. Aisha","Role":"Accountant","Phone":"08030000002","Salary":60000}]
+if 'books' not in st.session_state: st.session_state.books=[{"Title":"New Oxford English","Status":"Available"},{"Title":"Primary Maths","Status":"Available"},{"Title":"Science Explorer","Status":"Borrowed"}]
+if 'attendance' not in st.session_state: st.session_state.attendance=[]
+if 'timetable' not in st.session_state: st.session_state.timetable=[{"Day":"Monday","Period 1":"English","Period 2":"Maths","Period 3":"Science","Period 4":"Social Studies","Period 5":"Computer","Period 6":"CRS"}]
 
-# --- MESSAGING RULES ---
-RULES = {
-    "Proprietor": ["Proprietor","Proprietress","Principal","Admin","Accountant","Teacher","Librarian","Receptionist","Parent"],
-    "Proprietress": ["Proprietor","Proprietress","Principal","Admin","Accountant","Teacher","Librarian","Receptionist","Parent"],
-    "Principal": ["Proprietor","Admin","Accountant","Teacher","Librarian","Receptionist"],
-    "Admin": ["Proprietor","Principal","Teacher","Accountant","Receptionist"],
-    "Accountant": ["Proprietor","Proprietress","Principal","Admin"],
-    "Teacher": ["Proprietor","Proprietress","Principal","Teacher","Admin"],
-    "Librarian": ["Proprietor","Principal","Admin"],
-    "Receptionist": ["Proprietor","Principal","Admin"],
-    "Parent": ["Proprietor","Proprietress"],
-}
+FEES={"Creche":15000,"Nursery 1":18000,"Nursery 2":18000,"Nursery 3":20000,"Primary 1":25000,"Primary 2":25000,"Primary 3":27000,"Primary 4":27000,"Primary 5":30000,"Primary 6":30000}
+CLASSES=list(FEES.keys())
+SUBJECTS=["English","Maths","Science","Social Studies","CRS/IRS","Computer","Verbal Reasoning","Quantitative Reasoning"]
+USERS={"proprietor@test.com":("12345678","Proprietor"),"principal@test.com":("12345678","Principal"),"admin@test.com":("12345678","Admin"),"accountant@test.com":("12345678","Accountant"),"teacher@test.com":("12345678","Teacher"),"parent@test.com":("12345678","Parent")}
 
-# --- LANDING / LOGIN ---
-if not st.session_state.logged:
-    st.title("🎓 EXCELLENT POSTERITY ACADEMY")
-    st.subheader("Excellent SSMS - Excellent Smart School Management System")
-    st.write("**Motto:** Excellent Education for tomorrow's leaders | 📍 Behind Jummat Mosque, Along Tarrasa Road, Birnin Kebbi | 📞 08037980447 / 08060900028")
-    st.info("Classes: Creche • Nursery • Primary • JSS coming next session")
-    
-    tab1, tab2, tab3 = st.tabs(["🔐 Login","🤖 AI Receptionist","ℹ️ About"])
-    with tab1:
-        email = st.text_input("Email", value="proprietor@test.com")
-        pwd = st.text_input("Password", type="password", value="12345678")
-        if st.button("Login"):
-            found = [u for u in st.session_state.users if u["email"]==email and u["password"]==pwd]
-            if found:
-                st.session_state.logged = found[0]
-                st.rerun()
-            else:
-                st.error("Wrong email or password. Try proprietor@test.com / 12345678")
-        st.caption("Demo logins: proprietor@test.com, principal@test.com, teacher@test.com, parent@test.com, accountant@test.com — password: 12345678")
-    with tab2:
-        st.write("**AI Receptionist (Gemini)** — Ask only about Excellent Posterity Academy")
-        q = st.text_input("Ask e.g. What are fees for Primary 3?")
-        if st.button("Ask Receptionist"):
-            if not q:
-                st.warning("Type a question")
-            elif any(k in q.lower() for k in ["fee","admission","class","location","address","contact","timetable","school"]):
-                st.success(f"For '{q}' — Please contact school office. Primary fees: N40,000/term, Nursery: N35,000/term, Creche: N30,000/term. Admission is open. Location: Behind Jummat Mosque, Tarrasa Road, Birnin Kebbi. Call 08037980447. (Connect Gemini API key in Secrets for live AI)")
-            else:
-                st.warning("Please contact the school office on 08037980447 for that question.")
-    with tab3:
-        st.write("Excellent SSMS manages pupils, fees, results, library, messaging, documents — all in one place. Built for phone + laptop.")
+# ---------- LOGIN ----------
+if 'user' not in st.session_state:
+    st.subheader("🔐 Login")
+    try: st.image("badge.jpg", width=150)
+    except: pass
+    email=st.text_input("Email"); pwd=st.text_input("Password", type="password")
+    if st.button("Login"):
+        if email in USERS and USERS[email][0]==pwd:
+            st.session_state.user=email; st.session_state.role=USERS[email][1]; st.rerun()
+        else: st.error("Wrong login. Try proprietor@test.com / 12345678")
+    st.info("Demo Logins: proprietor@test.com / principal@test.com / admin@test.com / accountant@test.com / teacher@test.com / parent@test.com | Password for all: 12345678")
     st.stop()
 
-# --- LOGGED IN ---
-user = st.session_state.logged
-st.sidebar.title(f"👋 {user['name']}")
-st.sidebar.write(f"Role: **{user['role']}** | {user['email']}")
-if st.sidebar.button("Logout"):
-    st.session_state.logged = None
-    st.rerun()
+role=st.session_state.role
+st.sidebar.markdown(f"👤 **{st.session_state.user}**\n\nRole: **{role}**")
+if st.sidebar.button("Logout"): del st.session_state.user; st.rerun()
+menu=st.sidebar.selectbox("Menu", ["Dashboard","Pupils","Classes","Attendance","Results & Report Card","Fees & Receipts","Messages","Announcements","Timetable","Library","Staff","Settings"])
 
-st.title(f"Excellent SSMS — {user['role']} Dashboard")
-menu = st.sidebar.radio("Go to", ["Dashboard","Pupils","Fees & Bookkeeping","Messaging","Results","Library & Reception","Announcements"])
+def grade(total):
+    return 'A' if total>=70 else 'B' if total>=60 else 'C' if total>=50 else 'D' if total>=40 else 'F'
 
-if menu == "Dashboard":
-    c1,c2,c3,c4 = st.columns(4)
+# ---------- DASHBOARD ----------
+if menu=="Dashboard":
+    st.header(f"Welcome {role} 👋")
+    total_fees=sum(FEES.get(p['Class'],0) for p in st.session_state.pupils)
+    collected=sum(p['Amount'] for p in st.session_state.payments)
+    outstanding=total_fees-collected
+    c1,c2,c3,c4=st.columns(4)
     c1.metric("Total Pupils", len(st.session_state.pupils))
-    c2.metric("Fees Collected", "₦100,000")
-    c3.metric("Debtors", "₦20,000")
-    c4.metric("Staff", len(st.session_state.users))
-    st.success(f"Welcome {user['name']} — You are logged in as {user['role']}. Proprietor/Proprietress sees everything.")
-    if user["role"] in ["Proprietor","Proprietress"]:
-        st.write("**Super Admin View:** All pupils, all staff, all messages, all approvals.")
-    st.dataframe(pd.DataFrame(st.session_state.pupils))
+    c2.metric("Collected ₦", f"{collected:,}")
+    c3.metric("Outstanding ₦", f"{max(outstanding,0):,}")
+    c4.metric("Staff", len(st.session_state.staff))
+    if role=="Parent":
+        st.subheader("👧 My Child")
+        st.info("Demo Parent: Your child is in Primary 3. Balance: Check Fees tab. Result: Check Results tab.")
+    if role in ["Proprietor","Principal"]:
+        st.subheader("📢 Post Announcement")
+        na=st.text_input("New announcement")
+        if st.button("Post") and na: st.session_state.announcements.append(na); st.success("Posted!"); st.rerun()
+    st.subheader("📢 Announcements")
+    for a in st.session_state.announcements: st.info(a)
 
-elif menu == "Pupils":
-    st.subheader("Pupil Registration")
+# ---------- PUPILS ----------
+elif menu=="Pupils":
+    st.header("👩🏽‍🎓 Pupil Management")
     with st.form("pupil"):
-        n = st.text_input("Pupil Full Name")
-        cl = st.selectbox("Class", ["Creche","Nursery 1","Nursery 2","Nursery 3","Primary 1","Primary 2","Primary 3","Primary 4","Primary 5","Primary 6","JSS 1","JSS 2","JSS 3"])
-        p = st.text_input("Parent Name")
+        name=st.text_input("Full Name"); dob=st.date_input("Date of Birth", value=date(2018,1,1))
+        gender=st.selectbox("Gender",["Male","Female"]); clas=st.selectbox("Class",CLASSES)
+        parent=st.text_input("Parent Name"); phone=st.text_input("Parent Phone"); address=st.text_area("Address")
         if st.form_submit_button("Add Pupil"):
-            st.session_state.pupils.append({"Name":n,"Class":cl,"Parent":p,"Fees Owed":40000,"Paid":0,"Attendance":"-"})
-            st.success(f"Added {n} to {cl}")
-    st.dataframe(pd.DataFrame(st.session_state.pupils))
+            adm=f"EPA/{len(st.session_state.pupils)+1:03d}"
+            st.session_state.pupils.append({"Adm No":adm,"Name":name,"DOB":str(dob),"Gender":gender,"Class":clas,"Parent":parent,"Phone":phone,"Address":address})
+            st.success(f"Added! Admission No: {adm}")
+    search=st.text_input("🔍 Search pupil by name/class")
+    df=pd.DataFrame(st.session_state.pupils)
+    if not df.empty:
+        if search: df=df[df['Name'].str.contains(search, case=False) | df['Class'].str.contains(search, case=False)]
+        st.dataframe(df, use_container_width=True)
+    else: st.warning("No pupils yet. Add one above.")
 
-elif menu == "Fees & Bookkeeping":
-    st.subheader("Fees & Receipts")
-    st.dataframe(pd.DataFrame(st.session_state.pupils))
-    pupil = st.selectbox("Select Pupil", [p["Name"] for p in st.session_state.pupils])
-    amt = st.number_input("Amount Paid", min_value=0, value=10000)
-    if st.button("Generate Receipt"):
-        st.success(f"🧾 RECEIPT — {pupil} — ₦{amt:,} — Date: {datetime.now().strftime('%d/%m/%Y')} — Excellent Posterity Academy — Balance updated. (Accountant can send this to Proprietor for approval in Messaging)")
-        st.balloons()
+# ---------- CLASSES ----------
+elif menu=="Classes":
+    st.header("🏫 Classes & Fee Structure")
+    st.dataframe(pd.DataFrame([{"Class":k,"Fee ₦":v,"Teacher":"Assigned"} for k,v in FEES.items()]))
+    st.markdown("**Assign Teacher to Class**")
+    tc=st.selectbox("Class",CLASSES); tt=st.text_input("Teacher Name")
+    if st.button("Assign"): st.success(f"{tt} assigned to {tc}")
 
-elif menu == "Messaging":
-    st.subheader("In-App Messaging — Strict Role Rules Applied")
-    allowed_roles = RULES.get(user["role"], [])
-    st.caption(f"As {user['role']}, you can message: {', '.join(allowed_roles)}")
-    # Directory
-    directory = [u for u in st.session_state.users if u["role"] in allowed_roles]
-    to_name = st.selectbox("Find by Name / Email", [f"{u['name']} — {u['email']} ({u['role']})" for u in directory])
-    msg = st.text_area("Message")
-    attach = st.file_uploader("Attach Report Card / Receipt / Lesson Note (PDF/Image)")
-    if st.button("Send Message"):
-        if msg:
-            to = to_name.split(" — ")[0]
-            st.session_state.messages.append({"From":user["name"],"To":to,"Msg":msg,"Time":datetime.now().strftime("%H:%M")})
-            st.success(f"Sent to {to}")
-    st.write("### Chat History")
-    for m in st.session_state.messages:
-        st.write(f"**{m['From']} → {m['To']}** ({m['Time']}): {m['Msg']}")
-        if user["role"] in ["Proprietor","Principal"] and "approve" in m["Msg"].lower():
-            col1,col2 = st.columns(2)
-            if col1.button("✅ Approve", key=f"ap{m['Msg']}"):
-                st.success("Approved!")
-            if col2.button("❌ Reject", key=f"rj{m['Msg']}"):
-                st.error("Rejected!")
-
-elif menu == "Results":
-    st.subheader("Results & Report Card")
-    pupil = st.selectbox("Pupil", [p["Name"] for p in st.session_state.pupils])
-    test = st.number_input("Test (20)", 0, 20, 15)
-    exam = st.number_input("Exam (80)", 0, 80, 60)
-    total = test + exam
-    st.metric("Total / 100", total)
-    st.write(f"Grade: {'A' if total>=70 else 'B' if total>=60 else 'C' if total>=50 else 'D'} | Position: Auto-calculated")
-    if st.button("Generate Report Card PDF"):
-        st.success(f"Report Card for {pupil} — Total {total}/100 — Ready to download (PDF generation enabled in full version)")
-
-elif menu == "Library & Reception":
-    st.subheader("Library")
-    st.dataframe(pd.DataFrame([
-        {"Book":"Basic English","Author":"A. Musa","Qty":12,"Status":"Available"},
-        {"Book":"Maths for Primary","Author":"B. Bello","Qty":8,"Status":"Available"},
-        {"Book":"Quran & Moral","Author":"School","Qty":20,"Status":"Available"},
-    ]))
-    st.subheader("Reception — Visitor Log")
-    v = st.text_input("Visitor Name")
-    pur = st.text_input("Purpose")
-    if st.button("Log Visitor"):
-        st.success(f"Logged {v} — {pur} — {datetime.now().strftime('%H:%M')}")
-
-elif menu == "Announcements":
-    st.subheader("Announcements")
-    if user["role"] in ["Proprietor","Proprietress"]:
-        a = st.text_area("New Announcement (Only Proprietor can post)")
-        if st.button("Post Announcement"):
-            st.success(f"Posted: {a}")
+# ---------- ATTENDANCE ----------
+elif menu=="Attendance":
+    st.header("✅ Attendance")
+    if not st.session_state.pupils: st.warning("Add pupils first")
     else:
-        st.info("Only Proprietor/Proprietress can post announcements. You can read them here.")
-    st.write("📢 **Announcement:** School resumes Monday 8am. Admission for JSS 1 is now open. — Proprietor")
+        clas=st.selectbox("Select Class", CLASSES)
+        pupils=[p for p in st.session_state.pupils if p['Class']==clas]
+        if not pupils: st.warning(f"No pupils in {clas}")
+        else:
+            for p in pupils:
+                status=st.selectbox(f"{p['Name']} ({p['Adm No']})", ["Present","Absent","Late"], key=f"att_{p['Adm No']}")
+            if st.button("Save Attendance"):
+                st.session_state.attendance.append({"Date":str(date.today()),"Class":clas,"Count":len(pupils)})
+                st.success("Attendance saved!")
+        if st.session_state.attendance: st.dataframe(pd.DataFrame(st.session_state.attendance))
+
+# ---------- RESULTS ----------
+elif menu=="Results & Report Card":
+    st.header("📊 Results & Report Card")
+    if not st.session_state.pupils: st.warning("Add pupils first")
+    else:
+        pupil=st.selectbox("Select Pupil", [p['Name'] for p in st.session_state.pupils])
+        subj=st.selectbox("Subject", SUBJECTS)
+        test=st.number_input("Test (20)",0,20); exam=st.number_input("Exam (80)",0,80)
+        total=test+exam; st.metric("Total /100", total, f"Grade {grade(total)}")
+        if st.button("Save Result"):
+            st.session_state.results.append({"Pupil":pupil,"Subject":subj,"Test":test,"Exam":exam,"Total":total,"Grade":grade(total)})
+            st.success("Saved!")
+        if st.session_state.results: st.dataframe(pd.DataFrame(st.session_state.results))
+        st.divider()
+        st.subheader("🖨️ Report Card Preview")
+        st.markdown(f"""
+        **EXCELLENT POSTERITY ACADEMY**  
+        Behind Jummat Mosque, Tarrasa Road, Birnin Kebbi  
+        ---
+        **Pupil:** {pupil} | **Term:** 1st Term | **Session:** 2024/2025  
+        **Total (Last Subject):** {total} | **Grade:** {grade(total)}  
+        **Head Teacher Comment:** Excellent performance. Keep it up!  
+        **Proprietor Signature:** _______________  
+        """)
+        if st.button("Print Report Card"): st.info("Use browser Print (Ctrl+P) to print this page as PDF.")
+
+# ---------- FEES ----------
+elif menu=="Fees & Receipts":
+    st.header("💰 Fees & Receipts")
+    if not st.session_state.pupils: st.warning("Add pupils first")
+    else:
+        pupil_name=st.selectbox("Pupil", [p['Name'] for p in st.session_state.pupils])
+        pupil=[p for p in st.session_state.pupils if p['Name']==pupil_name][0]
+        expected=FEES.get(pupil['Class'],0)
+        paid=sum(x['Amount'] for x in st.session_state.payments if x['Pupil']==pupil_name)
+        balance=expected-paid
+        c1,c2,c3=st.columns(3); c1.metric("Expected Fee", f"₦{expected:,}"); c2.metric("Paid", f"₦{paid:,}"); c3.metric("Balance", f"₦{balance:,}")
+        amt=st.number_input("Amount to Pay ₦", min_value=0); term=st.selectbox("Term",["1st Term","2nd Term","3rd Term"])
+        if st.button("Record Payment & Generate Receipt"):
+            rno=f"RCP-{random.randint(1000,9999)}"
+            st.session_state.payments.append({"Receipt No":rno,"Pupil":pupil_name,"Amount":amt,"Term":term,"Date":str(date.today()),"Class":pupil['Class']})
+            st.success(f"Payment recorded! Receipt No: {rno}")
+            st.markdown(f"---\n**OFFICIAL RECEIPT - EXCELLENT POSTERITY ACADEMY**\nReceipt No: {rno} | Date: {date.today()}\nPupil: {pupil_name} | Class: {pupil['Class']}\nAmount: ₦{amt:,} | Term: {term}\nReceived by: Accountant | Thank you!")
+        if st.session_state.payments:
+            st.subheader("All Payments / Debtors")
+            st.dataframe(pd.DataFrame(st.session_state.payments))
+
+# ---------- MESSAGES ----------
+elif menu=="Messages":
+    st.header("💬 Messages - With Rules")
+    st.caption("Parent -> Proprietor ONLY | Teacher -> Proprietor/Principal ONLY | Accountant -> Proprietor/Principal/Admin ONLY")
+    allowed={"Proprietor":["Everyone"],"Principal":["Proprietor","Admin","Accountant","Teacher"],"Admin":["Proprietor","Principal","Teacher","Accountant","Parent"],"Accountant":["Proprietor","Principal","Admin"],"Teacher":["Proprietor","Principal"],"Parent":["Proprietor"]}
+    st.info(f"As {role}, you can message: {allowed.get(role)}")
+    to=st.text_input("To (Role/Name)"); msg=st.text_area("Message")
+    if st.button("Send"):
+        # Enforce rule
+        if role=="Parent" and to.lower()!="proprietor": st.error("Parent can only message Proprietor!")
+        elif role=="Teacher" and to.lower() not in ["proprietor","principal"]: st.error("Teacher can only message Proprietor/Principal!")
+        elif role=="Accountant" and to.lower() not in ["proprietor","principal","admin"]: st.error("Accountant can only message Proprietor/Principal/Admin!")
+        else:
+            st.session_state.messages.append({"From":role,"To":to,"Msg":msg,"Date":str(date.today())}); st.success("Sent!")
+    for m in st.session_state.messages: st.write(f"**{m['From']} -> {m['To']} ({m.get('Date','')}):** {m['Msg']}")
+
+# ---------- ANNOUNCEMENTS ----------
+elif menu=="Announcements":
+    st.header("📢 Announcements")
+    for a in st.session_state.announcements: st.info(a)
+    if role in ["Proprietor","Principal"]:
+        na=st.text_input("Post new")
+        if st.button("Post") and na: st.session_state.announcements.append(na); st.success("Posted!"); st.rerun()
+
+# ---------- TIMETABLE ----------
+elif menu=="Timetable":
+    st.header("🗓️ Timetable")
+    st.dataframe(pd.DataFrame(st.session_state.timetable), use_container_width=True)
+    if role in ["Proprietor","Principal","Admin"]:
+        day=st.selectbox("Day",["Monday","Tuesday","Wednesday","Thursday","Friday"])
+        p1=st.text_input("Period 1"); p2=st.text_input("Period 2")
+        if st.button("Add Timetable Row"):
+            st.session_state.timetable.append({"Day":day,"Period 1":p1,"Period 2":p2,"Period 3":"","Period 4":"","Period 5":"","Period 6":""})
+            st.success("Added!")
+
+# ---------- LIBRARY ----------
+elif menu=="Library":
+    st.header("📚 Library")
+    title=st.text_input("Book Title")
+    if st.button("Add Book") and title:
+        st.session_state.books.append({"Title":title,"Status":"Available"}); st.success("Added!")
+    st.dataframe(pd.DataFrame(st.session_state.books))
+    book_to_borrow=st.selectbox("Borrow Book", [b['Title'] for b in st.session_state.books])
+    if st.button("Borrow Selected"): st.success(f"You borrowed {book_to_borrow}. Return in 7 days!")
+
+# ---------- STAFF ----------
+elif menu=="Staff":
+    st.header("👨🏽‍🏫 Staff Management")
+    if role!="Proprietor": st.warning("Only Proprietor can view staff salaries")
+    else:
+        with st.form("staff"):
+            n=st.text_input("Staff Name"); r=st.selectbox("Role",["Teacher","Accountant","Admin","Principal","Cleaner","Security"])
+            ph=st.text_input("Phone"); sal=st.number_input("Salary ₦", min_value=0)
+            if st.form_submit_button("Add Staff"):
+                st.session_state.staff.append({"Name":n,"Role":r,"Phone":ph,"Salary":sal}); st.success("Staff added!")
+        st.dataframe(pd.DataFrame(st.session_state.staff))
+
+# ---------- SETTINGS ----------
+elif menu=="Settings":
+    st.header("⚙️ Settings")
+    st.text_input("School Name", value="Excellent Posterity Academy")
+    st.text_input("Motto", value="Excellent Education for tomorrow's leaders")
+    st.text_input("Address", value="Behind Jummat Mosque, Along Tarrasa Road, Birnin Kebbi")
+    st.text_input("Phone", value="08037980447, 08060900028")
+    if st.button("Save Settings"): st.success("Settings saved!")
+
+st.markdown("---")
+st.caption("© Excellent Posterity Academy | Excellent SSMS | Est. Sept 2024 | Built FREE on Streamlit")
