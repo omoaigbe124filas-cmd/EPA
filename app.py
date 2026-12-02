@@ -91,6 +91,34 @@ def init_db():
         ALTER TABLE pupils ADD COLUMN IF NOT EXISTS parent_email VARCHAR(200);
         """)
         conn.commit()
+        # FIX BROKEN ID SEQUENCE - fixes "null value in column id" error
+        cur.execute("""
+        DO $$ BEGIN
+            IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'users_id_seq') THEN CREATE SEQUENCE users_id_seq; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'auth_logs_id_seq') THEN CREATE SEQUENCE auth_logs_id_seq; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'pupils_id_seq') THEN CREATE SEQUENCE pupils_id_seq; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'results_id_seq') THEN CREATE SEQUENCE results_id_seq; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'payments_id_seq') THEN CREATE SEQUENCE payments_id_seq; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'audit_logs_id_seq') THEN CREATE SEQUENCE audit_logs_id_seq; END IF;
+            IF NOT EXISTS (SELECT 1 FROM pg_class WHERE relname = 'grading_config_id_seq') THEN CREATE SEQUENCE grading_config_id_seq; END IF;
+        END $$;
+        """)
+        conn.commit()
+        cur.execute("ALTER TABLE users ALTER COLUMN id SET DEFAULT nextval('users_id_seq'::regclass);")
+        cur.execute("ALTER TABLE auth_logs ALTER COLUMN id SET DEFAULT nextval('auth_logs_id_seq'::regclass);")
+        cur.execute("ALTER TABLE pupils ALTER COLUMN id SET DEFAULT nextval('pupils_id_seq'::regclass);")
+        cur.execute("ALTER TABLE results ALTER COLUMN id SET DEFAULT nextval('results_id_seq'::regclass);")
+        cur.execute("ALTER TABLE payments ALTER COLUMN id SET DEFAULT nextval('payments_id_seq'::regclass);")
+        cur.execute("ALTER TABLE audit_logs ALTER COLUMN id SET DEFAULT nextval('audit_logs_id_seq'::regclass);")
+        cur.execute("ALTER TABLE grading_config ALTER COLUMN id SET DEFAULT nextval('grading_config_id_seq'::regclass);")
+        cur.execute("SELECT setval('users_id_seq', COALESCE((SELECT MAX(id) FROM users), 0) + 1, false);")
+        cur.execute("SELECT setval('auth_logs_id_seq', COALESCE((SELECT MAX(id) FROM auth_logs), 0) + 1, false);")
+        cur.execute("SELECT setval('pupils_id_seq', COALESCE((SELECT MAX(id) FROM pupils), 0) + 1, false);")
+        cur.execute("SELECT setval('results_id_seq', COALESCE((SELECT MAX(id) FROM results), 0) + 1, false);")
+        cur.execute("SELECT setval('payments_id_seq', COALESCE((SELECT MAX(id) FROM payments), 0) + 1, false);")
+        cur.execute("SELECT setval('audit_logs_id_seq', COALESCE((SELECT MAX(id) FROM audit_logs), 0) + 1, false);")
+        cur.execute("SELECT setval('grading_config_id_seq', COALESCE((SELECT MAX(id) FROM grading_config), 0) + 1, false);")
+        conn.commit()
         cur.execute("SELECT COUNT(*) FROM grading_config")
         row = cur.fetchone()
         if row and row[0] == 0:
@@ -98,7 +126,6 @@ def init_db():
                 cur.execute("INSERT INTO grading_config(grade,min_score,max_score,created_by) VALUES(%s,%s,%s,'System')", (g, mi, ma))
             conn.commit()
     except Exception as e:
-        # Never crash app because of DB init
         print(f"init_db error: {e}")
     finally:
         try: conn.close()
@@ -148,7 +175,6 @@ def safe_read_sql(query, params=None):
         try: conn.close()
         except: pass
 
-# Session defaults
 for k, v in [('pupils',[]),('payments',[]),('results',[]),('messages',[]),('announcements',["Welcome to Excellent Posterity Academy - New Term Begins!"]),('staff',[]),('books',[{"Title":"New Oxford English","Status":"Available"},{"Title":"Primary Maths","Status":"Available"}]),('grading',[{'Grade':'A','Min':70,'Max':100},{'Grade':'B','Min':60,'Max':69},{'Grade':'C','Min':50,'Max':59},{'Grade':'D','Min':40,'Max':49},{'Grade':'F','Min':0,'Max':39}]),('auth_logs',[])]:
     if k not in st.session_state:
         st.session_state[k] = v
@@ -160,16 +186,13 @@ def get_grading():
     return st.session_state.grading
 
 def auto_grade(total):
-    try:
-        total = int(total)
-    except:
-        total = 0
+    try: total = int(total)
+    except: total = 0
     for g in get_grading():
         try:
             if int(g['Min']) <= total <= int(g['Max']):
                 return g['Grade']
-        except:
-            continue
+        except: continue
     return "F"
 
 def calculate_ranking(class_name, term="1st Term"):
@@ -192,13 +215,10 @@ def calculate_ranking(class_name, term="1st Term"):
         prev_rank = rank
     return ranking
 
-# ================= HEADER =================
 c1, c2 = st.columns([1, 4])
 with c1:
-    try:
-        st.image("badge.jpg", width=110)
-    except Exception:
-        st.markdown("🎓")
+    try: st.image("badge.jpg", width=110)
+    except Exception: st.markdown("🎓")
 with c2:
     st.title("EXCELLENT POSTERITY ACADEMY")
     st.markdown("**EXCELLENT SSMS - PRODUCTION** | Excellent Education for tomorrow's leaders")
@@ -211,7 +231,6 @@ TERMS = ["1st Term","2nd Term","3rd Term"]
 SESSIONS = ["2024/2025","2025/2026"]
 ROLES = ["Proprietor","Proprietress","Principal","Admin","Accountant","Teacher","Parent","Student"]
 
-# ================= AUTH =================
 if 'user' not in st.session_state:
     st.subheader("🔐 Excellent SSMS - Secure Login")
     tab_login, tab_create, tab_verify = st.tabs(["Login","Create Account","Verify Email (OTP)"])
@@ -227,7 +246,6 @@ if 'user' not in st.session_state:
                 if conn:
                     try:
                         cur = conn.cursor()
-                        # AUDITED: tuple indexing only, no DictCursor
                         cur.execute("SELECT full_name, email, password_hash, role, is_verified, is_blocked FROM users WHERE email=%s", (email,))
                         row = cur.fetchone()
                         if row:
@@ -333,7 +351,6 @@ if 'user' not in st.session_state:
     st.info("Forgot Password? Contact Super Admin (Proprietor) to reset. All attempts are logged.")
     st.stop()
 
-# ================= LOGGED IN =================
 role = st.session_state.role
 user = st.session_state.user
 full_name = st.session_state.get('full_name', user)
@@ -352,7 +369,6 @@ elif role == "Principal":
     menu_list = menu_list + ["Grade Management"]
 menu = st.sidebar.selectbox("Menu", menu_list)
 
-# ================= SUPER ADMIN =================
 if menu == "Super Admin Dashboard":
     st.header("👑 Super Admin Dashboard - ALL Activities")
     st.caption("Only Proprietor / Proprietress. Every Login, Logout, Create Account, Failed Login is recorded here.")
