@@ -1,6 +1,0 @@
-streamlit>=1.38,<2
-SQLAlchemy>=2.0.30,<3
-psycopg[binary]>=3.2,<4
-bcrypt>=4.1,<6
-pandas>=2.2,<4
-reportlab>=4.2,<5
